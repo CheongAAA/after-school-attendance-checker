@@ -91,13 +91,70 @@ details[open] summary{margin-bottom:10px}
 .pageimg{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}
 .course .ai{font-size:.8rem;color:var(--warn)}
 .toast{font-size:.85rem;color:var(--muted)}
+/* 머리: API 키 버튼 */
+.top{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.keybtn{font:inherit;display:flex;align-items:center;gap:10px;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:9px 14px;cursor:pointer;text-align:left}
+.keybtn:hover{filter:brightness(.97)}
+.keybtn.set{background:var(--ok-soft)}
+.keybtn span{display:flex;flex-direction:column;line-height:1.25}
+.keybtn b{font-family:var(--f-head);font-size:.92rem}
+.keybtn small{font-size:.78rem;color:var(--muted)}
+.keybtn.set{border-color:var(--ok);color:var(--ok)}
+.keybtn.need{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
+.keybtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);padding:0;width:min(520px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{display:flex;flex-direction:column;gap:12px;padding:20px}
+/* 점검 결과: 한눈에 보는 판정 */
+.verdict{border-radius:10px;padding:16px 18px;display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap}
+.verdict>div:last-child{flex:1 1 240px}
+.verdict .big{white-space:nowrap;font-family:var(--f-head);font-size:2.2rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.verdict .t{font-family:var(--f-head);font-size:1.1rem;font-weight:600}
+.verdict .s{font-size:.88rem;color:var(--muted)}
+.verdict.bad{background:var(--stamp-soft)} .verdict.bad .big,.verdict.bad .t{color:var(--stamp)}
+.verdict.good{background:var(--ok-soft)} .verdict.good .big,.verdict.good .t{color:var(--ok)}
+.verdict.none{background:var(--sunken)}
+.notice{border:1px solid var(--warn);background:var(--warn-soft);border-radius:8px;padding:10px 14px;font-size:.9rem;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.conflicts{display:flex;flex-direction:column;gap:8px}
+.cf{display:grid;grid-template-columns:104px 1fr;gap:12px;border:1px solid var(--line);border-left:4px solid var(--stamp);border-radius:8px;padding:10px 14px;background:var(--surface)}
+.cf.chk{border-left-color:var(--warn)}
+.cf .d{white-space:nowrap;font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-weight:500;line-height:1.3}
+.cf .d small{display:block;color:var(--muted);font-family:var(--f-body);font-size:.8rem}
+.cf .c{font-size:.85rem;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{font-size:.82rem;border-radius:6px;padding:2px 8px;background:var(--sunken)}
+.chip b{font-weight:600;margin-right:4px}
+.chip.hol{background:var(--stamp-soft)} .chip.hol b{color:var(--stamp)}
+.chip.ws{background:var(--stamp-soft)} .chip.ws b{color:var(--stamp)}
+.chip.wkd{background:var(--stamp-soft)} .chip.wkd b{color:var(--stamp)}
+.chip.note{background:var(--warn-soft)} .chip.note b{color:var(--warn)}
+details.fold{border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+details.fold[open] summary{margin-bottom:10px}
+.sechead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-top:4px}
+/* 강좌 카드: 접힌 상태가 기본 */
+.course{padding:0;display:block}
+.course>summary{list-style:none;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:11px 14px}
+.course>summary::-webkit-details-marker{display:none}
+.course>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none}
+.course[open]>summary::before{transform:rotate(45deg)}
+.course[open]>summary{margin:0;border-bottom:1px solid var(--line)}
+.course .ttl{font-weight:600;flex:1;min-width:140px}
+.course .meta{font-size:.85rem;color:var(--muted)}
+.course .body{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;padding:14px}
+@media (max-width:480px){.cf{grid-template-columns:1fr;gap:4px}.verdict .big{font-size:1.8rem}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
 <div class="wrap">
-  <header style="display:flex;flex-direction:column;gap:6px">
-    <h1>방과후 출석부 점검기</h1>
-    <p class="lede">근무상황목록과 내가 진행한 방과후 출석부를 올리면, 수업 날짜가 학사일정상 휴일이나 내 근무상황(연가·조퇴·출장 등)과 겹치는지 바로 찾아 줍니다. 파일은 이 브라우저 안에서만 읽고 어디에도 전송하지 않습니다.</p>
+  <header class="top">
+    <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1 1 320px">
+      <h1>방과후 출석부 점검기</h1>
+      <p class="lede">근무상황목록과 내가 진행한 방과후 출석부를 올리면, 수업 날짜가 학사일정상 휴일이나 내 근무상황(연가·조퇴·출장 등)과 겹치는지 바로 알려 줍니다. 파일은 이 브라우저 안에서만 읽습니다.</p>
+    </div>
+    <button class="keybtn" id="keyBtn" type="button" hidden aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15.5 7.5a3.5 3.5 0 1 1-4.9 3.2L4 17.3V20h2.7v-1.8h1.8v-1.8h1.8l1.9-1.9a3.5 3.5 0 0 1 3.3-7z"/><circle cx="16" cy="8" r="1" fill="currentColor"/></svg>
+      <span><b>Claude API 키</b><small id="keyState">입력 안 됨</small></span>
+    </button>
   </header>
 
   <div id="exampleBanner" class="banner">지금 보이는 내용은 <b>예시 데이터</b>입니다. 아래에 파일을 올리면 내 자료로 바뀝니다.</div>
@@ -114,7 +171,7 @@ details[open] summary{margin-bottom:10px}
       </div>
       <div class="drop" id="dropAt">
         <h3>방과후 출석부</h3>
-        <p class="hint">엑셀(.xlsx, .xls, .csv) 또는 PDF. 여러 개를 한 번에 올려도 됩니다. 스캔본 PDF는 날짜를 직접 입력해 주세요.</p>
+        <p class="hint">엑셀(.xlsx, .xls, .csv) 또는 PDF. 여러 개를 한 번에 올려도 됩니다.</p>
         <label class="btn" for="fileAt">파일 선택</label>
         <input type="file" id="fileAt" accept=".xlsx,.xls,.csv,.pdf" multiple>
         <div class="filelist" id="listAt"></div>
@@ -122,54 +179,72 @@ details[open] summary{margin-bottom:10px}
     </div>
   </section>
 
+  <section class="step" id="resultStep">
+    <h2><span class="num">2</span>점검 결과</h2>
+    <div class="verdict" id="verdict"></div>
+    <div class="notice" id="needInput" hidden></div>
+    <div class="conflicts" id="conflicts"></div>
+    <details class="fold" id="allFold">
+      <summary>전체 수업일 표로 보기 (<span id="allCount">0</span>일)</summary>
+      <div class="scroll"><table><thead><tr><th>판정</th><th>날짜</th><th>요일</th><th>강좌</th><th>차시</th><th>담당교사</th><th>사유</th></tr></thead><tbody id="resBody"></tbody></table></div>
+    </details>
+    <div class="row">
+      <button class="btn" id="saveXlsx" type="button">결과 엑셀로 저장</button>
+      <button class="btn ghost" id="copyTsv" type="button">표 복사</button>
+      <label class="row" style="gap:6px;font-size:.88rem"><input type="checkbox" id="onlyBad" checked> 겹치는 날만 저장·복사</label>
+    </div>
+    <p class="toast" id="toast" aria-live="polite"></p>
+  </section>
+
   <section class="step">
-    <h2><span class="num">2</span>읽은 내용 확인·수정</h2>
+    <h2><span class="num">3</span>읽은 내용 확인·수정</h2>
+    <p class="hint" style="margin-top:-6px">자동으로 읽은 내용이 맞는지 궁금할 때만 펼쳐 보세요.</p>
     <div class="row">
       <label class="field" style="max-width:160px"><span>학년도</span><input type="number" id="schoolYear" value="2026" min="2020" max="2040"></label>
       <label class="field" style="max-width:260px"><span>점검할 교사 (근무상황목록 기준)</span><select id="teacherSel"></select></label>
     </div>
 
-    <h3 style="margin-top:6px">강좌별 수업 날짜</h3>
-    <p class="hint">날짜는 한 줄에 하나씩 또는 쉼표로 적습니다(예: 4/15, 04-20, 2026-05-06). 수업 시간을 적으면 조퇴·외출처럼 몇 시간짜리 근무상황은 시간이 겹칠 때만 문제로 표시합니다.</p>
     <div class="scanbox" id="scanBox" hidden>
-      <p><b>스캔한 출석부가 있어요.</b> 사진으로 된 PDF라 글자를 바로 읽을 수 없어서, 각 강좌 아래에 원본 쪽 그림을 띄워 두었어요. 그림을 보고 날짜를 적어 주세요.</p>
-      <p id="aiLine" hidden>또는 아래 버튼을 누르면 Claude가 그림에서 날짜(손글씨 포함)를 대신 읽어 칸을 채워 줍니다. 다 채운 뒤 원본과 한 번 비교해 주세요.</p>
-      <div class="row" id="keyRow" hidden>
-        <label class="field" style="flex:1;min-width:220px"><span>Claude API 키 (Anthropic Console에서 발급, sk-ant-로 시작)</span><input type="password" id="apiKey" autocomplete="off" placeholder="sk-ant-..."></label>
-        <label class="row" style="gap:6px;font-size:.85rem;align-self:flex-end;padding-bottom:6px"><input type="checkbox" id="rememberKey"> 이 브라우저에 기억</label>
+      <p><b>스캔한 출석부가 있어요.</b> 사진으로 된 PDF라 글자를 바로 읽을 수 없어요. 아래 강좌를 펼치면 원본 쪽 그림이 있으니, 보고 날짜를 적어 주세요.</p>
+      <p id="aiLine" hidden>또는 Claude가 그림에서 날짜(손글씨 포함)를 대신 읽어 칸을 채워 줍니다. 다 채운 뒤 원본과 한 번 비교해 주세요.</p>
+      <div class="row">
+        <button class="btn" id="aiRead" type="button" hidden>Claude로 날짜 읽기</button>
+        <button class="btn ghost" id="keyBtn2" type="button" hidden>API 키 입력하기</button>
+        <span class="hint" id="aiStatus" aria-live="polite"></span>
       </div>
-      <p class="hint" id="keyNote" hidden>키는 이 브라우저 안에만 두고, 원본 쪽 그림과 함께 Anthropic에만 보냅니다. 학교 공용 컴퓨터라면 '기억'을 끄세요. 사용한 만큼 키 주인의 계정에서 요금이 나갑니다(한 쪽에 대략 수십 원).</p>
-      <div class="row"><button class="btn" id="aiRead" type="button" hidden>Claude로 날짜 읽기</button><span class="hint" id="aiStatus" aria-live="polite"></span></div>
     </div>
+
+    <div class="sechead"><h3>강좌별 수업 날짜</h3><span class="hint" id="courseMeta"></span></div>
     <div class="courses" id="courses"></div>
     <div class="row"><button class="btn ghost" id="addCourse" type="button">강좌 직접 추가</button></div>
 
-    <details>
+    <details class="fold">
       <summary>근무상황 목록 (<span id="wsCount">0</span>건)</summary>
       <div class="scroll"><table class="ws"><thead><tr><th>성명</th><th>근무상황</th><th>시작</th><th>끝</th><th>결재상태</th><th>비교</th></tr></thead><tbody id="wsBody"></tbody></table></div>
       <p class="hint" style="margin-top:6px">결재상태에 '취소'·'반려'가 있거나 삭제된 건은 비교에서 뺍니다.</p>
     </details>
 
-    <details>
+    <details class="fold">
       <summary>학사일정상 휴일 (<span id="holCount">0</span>개 항목, 주말은 자동 포함)</summary>
       <p class="hint" style="margin-bottom:6px">2026학년도 포천여중 연간학사일정에서 뽑은 목록입니다. 한 줄에 하나씩 <span class="mono">날짜 이름</span> 또는 <span class="mono">시작~끝 이름</span> 형식으로 고칠 수 있습니다.</p>
       <textarea id="holidays" rows="14" spellcheck="false"></textarea>
     </details>
   </section>
-
-  <section class="step">
-    <h2><span class="num">3</span>점검 결과</h2>
-    <div class="summary" id="summary"></div>
-    <div class="row">
-      <label class="row" style="gap:6px;font-size:.9rem"><input type="checkbox" id="onlyBad" checked> 문제 있는 날짜만 보기</label>
-      <span style="flex:1"></span>
-      <button class="btn" id="saveXlsx" type="button">결과 엑셀로 저장</button>
-      <button class="btn ghost" id="copyTsv" type="button">표 복사</button>
-    </div>
-    <p class="toast" id="toast" aria-live="polite"></p>
-    <div class="scroll"><table><thead><tr><th>판정</th><th>날짜</th><th>요일</th><th>강좌</th><th>차시</th><th>담당교사</th><th>사유</th></tr></thead><tbody id="resBody"></tbody></table></div>
-  </section>
 </div>
+
+<dialog id="keyDlg" aria-labelledby="keyDlgTitle">
+  <form method="dialog" class="dlg">
+    <h2 id="keyDlgTitle">Claude API 키</h2>
+    <p class="hint">스캔본(사진) PDF 출석부의 손글씨 날짜를 Claude가 대신 읽을 때만 필요해요. 엑셀이나 글자가 있는 PDF만 쓴다면 넣지 않아도 됩니다.</p>
+    <label class="field"><span>API 키 (Anthropic Console에서 발급, sk-ant-로 시작)</span><input type="password" id="apiKey" autocomplete="off" placeholder="sk-ant-..."></label>
+    <label class="row" style="gap:6px;font-size:.88rem"><input type="checkbox" id="rememberKey"> 이 브라우저에 기억</label>
+    <p class="hint">키는 이 브라우저 안에만 두고, 원본 쪽 그림과 함께 Anthropic에만 보냅니다. 학교 공용 컴퓨터라면 '기억'을 끄세요. 사용한 만큼 키 주인의 계정에서 요금이 나갑니다(한 쪽에 대략 수십 원).</p>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn ghost" id="keyClear" type="button">키 지우기</button>
+      <button class="btn" value="ok">확인</button>
+    </div>
+  </form>
+</dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -380,10 +455,11 @@ function runCheck(){
     const dates = parseDateList(c.dates).sort((a,b)=>a-b);
     const cs = parseTime(c.start), ce = parseTime(c.end);
     dates.forEach((d,idx)=>{
-      const key = ymd(d); const reasons=[]; let level="good";
+      const key = ymd(d); const reasons=[]; const items=[]; let level="good";
+      const add = (kind,label,text)=>{ items.push({kind,label,text}); reasons.push(kind==="note" ? `참고: ${label} ${text}` : `${label}: ${text}`); };
       const dow = d.getDay();
-      if (dow===0||dow===6){ reasons.push(`주말(${DOW[dow]}요일)`); level="bad"; }
-      if (hol.has(key)){ reasons.push(`학사일정 휴일: ${hol.get(key)}`); level="bad"; }
+      if (dow===0||dow===6){ add("wkd","주말",`${DOW[dow]}요일`); level="bad"; }
+      if (hol.has(key)){ add("hol","학사일정 휴일",hol.get(key)); level="bad"; }
       for (const w of ws){
         const dayStart = new Date(d); const dayEnd = new Date(d); dayEnd.setHours(23,59,59);
         if (w.end < dayStart || w.start > dayEnd) continue;
@@ -392,14 +468,14 @@ function runCheck(){
         if (cs!=null && ce!=null && w.timed){
           const ws0 = ymd(w.start)===key ? w.start.getHours()*60+w.start.getMinutes() : 0;
           const we0 = ymd(w.end)===key ? w.end.getHours()*60+w.end.getMinutes() : 24*60;
-          if (ws0 < ce && we0 > cs){ reasons.push(`근무상황 겹침: ${w.type} ${span}`); level="bad"; }
-          else { reasons.push(`참고: 같은 날 ${w.type} ${span} (수업 시간과는 안 겹침)`); if (level==="good") level="chk"; }
+          if (ws0 < ce && we0 > cs){ add("ws","근무상황",`${w.type} ${span}`); level="bad"; }
+          else { add("note","같은 날 근무상황",`${w.type} ${span} (수업 시간과는 안 겹침)`); if (level==="good") level="chk"; }
         } else {
-          reasons.push(`근무상황 있는 날: ${w.type} ${span}${w.timed && (cs==null||ce==null) ? " · 수업 시간을 적으면 시간까지 비교" : ""}`);
+          add("ws","근무상황",`${w.type} ${span}${w.timed && (cs==null||ce==null) ? " · 수업 시간을 적으면 시간까지 비교" : ""}`);
           level="bad";
         }
       }
-      res.push({level, date:key, dow:DOW[dow], course:c.title, session: idx+1, teacher:c.teacher, reason: reasons.join(" / ") || "이상 없음"});
+      res.push({level, items, cid:c.id, date:key, dow:DOW[dow], course:c.title, session: idx+1, teacher:c.teacher, reason: reasons.join(" / ") || "이상 없음"});
     });
   }
   res.sort((a,b)=>a.date.localeCompare(b.date) || a.course.localeCompare(b.course));
@@ -410,18 +486,41 @@ function runCheck(){
 /* ---------- 화면 ---------- */
 const LV = {bad:["문제","bad"], chk:["확인","chk"], good:["정상","good"]};
 function renderResults(){
-  const r = state.results; const n = k=>r.filter(x=>x.level===k).length;
-  $("#summary").innerHTML = `
-    <div class="stat"><b>${r.length}</b><span>점검한 수업일</span></div>
-    <div class="stat bad"><b>${n("bad")}</b><span>겹치는 날 (문제)</span></div>
-    <div class="stat chk"><b>${n("chk")}</b><span>같은 날 근무상황 있음 (시간은 안 겹침)</span></div>
-    <div class="stat good"><b>${n("good")}</b><span>이상 없음</span></div>`;
-  const rows = $("#onlyBad").checked ? r.filter(x=>x.level!=="good") : r;
-  $("#resBody").innerHTML = rows.length ? rows.map(x=>`<tr class="${x.level}">
+  const r = state.results; const bad = r.filter(x=>x.level==="bad"), chk = r.filter(x=>x.level==="chk");
+  const badDays = new Set(bad.map(x=>x.date)).size;
+  const empty = state.courses.filter(c=>!parseDateList(c.dates).length);
+  const v = $("#verdict");
+  if (!r.length){ v.className="verdict none"; v.innerHTML = `<div><div class="t">아직 점검할 수업일이 없어요</div><div class="s">위에서 출석부를 올리면 바로 결과가 나옵니다.</div></div>`; }
+  else if (bad.length){ v.className="verdict bad"; v.innerHTML = `<div class="big">${badDays}일</div><div><div class="t">휴일이나 근무상황과 겹치는 수업일이 있어요</div><div class="s">수업일 ${r.length}일 중 ${bad.length}건이 겹칩니다. 아래에서 날짜와 이유를 확인하세요.</div></div>`; }
+  else { v.className="verdict good"; v.innerHTML = `<div class="big">0일</div><div><div class="t">겹치는 날이 없어요</div><div class="s">수업일 ${r.length}일 모두 학사일정상 근무일이고, 근무상황과도 겹치지 않습니다.${chk.length?` 같은 날 근무상황만 있는 날 ${chk.length}건은 아래에 참고로 표시했어요.`:""}</div></div>`; }
+  if (r.length && !state.ws.length) v.querySelector(".s").insertAdjacentHTML("beforeend", ` <b>근무상황목록을 아직 올리지 않아 휴일·주말만 점검했어요.</b>`);
+  const ni = $("#needInput");
+  ni.hidden = !empty.length;
+  if (empty.length) ni.innerHTML = `<span><b>날짜가 비어 있는 강좌 ${empty.length}개</b>는 아직 점검하지 못했어요. 날짜를 채우면 결과에 들어갑니다.</span><button class="btn ghost" type="button" id="goEmpty">날짜 채우러 가기</button>`;
+  const show = [...bad, ...chk].sort((a,b)=>a.date.localeCompare(b.date));
+  const md = s=>{ const [,m,d]=s.split("-"); return `${+m}/${+d}`; };
+  $("#conflicts").innerHTML = show.map(x=>`<div class="cf ${x.level}">
+    <div class="d">${md(x.date)} (${x.dow})<small>${x.date.slice(0,4)}</small></div>
+    <div><div class="c">${esc(x.course)} · ${x.session}차시${x.teacher?" · "+esc(x.teacher):""}</div>
+    <div class="chips">${x.items.map(it=>`<span class="chip ${it.kind}"><b>${esc(it.label)}</b>${esc(it.text)}</span>`).join("")}</div></div></div>`).join("");
+  $("#allCount").textContent = r.length;
+  $("#resBody").innerHTML = r.length ? r.map(x=>`<tr class="${x.level}">
     <td><span class="pill ${LV[x.level][1]}">${LV[x.level][0]}</span></td>
     <td class="mono">${esc(x.date)}</td><td>${x.dow}</td><td>${esc(x.course)}</td><td class="mono">${x.session}</td>
     <td>${esc(x.teacher)||"-"}</td><td>${esc(x.reason)}</td></tr>`).join("")
-    : `<tr><td colspan="7" class="empty">${r.length ? "겹치는 날짜가 없습니다. 모든 수업일이 근무일이고 근무상황과도 겹치지 않습니다." : "출석부를 올리거나 강좌를 추가하면 결과가 여기에 나옵니다."}</td></tr>`;
+    : `<tr><td colspan="7" class="empty">출석부를 올리거나 강좌를 추가하면 결과가 여기에 나옵니다.</td></tr>`;
+  updateCourseBadges();
+}
+function updateCourseBadges(){
+  for (const c of state.courses){
+    const el = document.querySelector(`[data-badge="${c.id}"]`); if (!el) continue;
+    const n = parseDateList(c.dates).length;
+    const bad = state.results.filter(x=>x.cid===c.id && x.level==="bad").length;
+    el.innerHTML = !n ? `<span class="pill chk">날짜 입력 필요</span>` : bad ? `<span class="pill bad">겹침 ${bad}건</span>` : `<span class="pill good">이상 없음</span>`;
+    const m = document.querySelector(`[data-meta="${c.id}"]`); if (m) m.textContent = `${c.teacher||"담당교사 미상"} · 수업 ${n}일`;
+  }
+  const total = state.courses.reduce((s,c)=>s+parseDateList(c.dates).length,0);
+  $("#courseMeta").textContent = state.courses.length ? `강좌 ${state.courses.length}개 · 수업일 ${total}일 · 강좌를 누르면 날짜가 펼쳐집니다` : "";
 }
 function renderWs(){
   $("#wsCount").textContent = state.ws.length;
@@ -437,17 +536,22 @@ function renderWs(){
 }
 function renderCourses(){
   const box = $("#courses");
-  if (!state.courses.length){ box.innerHTML = `<p class="empty">출석부를 올리면 강좌가 여기에 나옵니다. 스캔본이라 읽지 못했다면 '강좌 직접 추가'로 날짜를 적어 주세요.</p>`; return; }
-  box.innerHTML = state.courses.map(c=>`<div class="course" data-id="${c.id}">
+  if (!state.courses.length){ box.innerHTML = `<p class="empty">출석부를 올리면 강좌가 여기에 나옵니다. 스캔본이라 읽지 못했다면 '강좌 직접 추가'로 날짜를 적어 주세요.</p>`; updateCourseBadges(); updateScanBox(); return; }
+  box.innerHTML = state.courses.map(c=>{ const open = c.open ?? !parseDateList(c.dates).length; return `<details class="course" data-id="${c.id}" ${open?"open":""}>
+    <summary><span class="ttl">${esc(c.title)||"(강좌명 없음)"}</span><span class="meta" data-meta="${c.id}"></span><span data-badge="${c.id}"></span></summary>
+    <div class="body">
     <label class="field"><span>강좌명</span><input type="text" id="t${c.id}" data-k="title" value="${esc(c.title)}"></label>
     <label class="field"><span>담당교사</span><input type="text" id="n${c.id}" data-k="teacher" value="${esc(c.teacher)}"></label>
     <label class="field"><span>수업 시작 (선택)</span><input type="time" id="s${c.id}" data-k="start" value="${esc(c.start)}"></label>
     <label class="field"><span>수업 끝 (선택)</span><input type="time" id="e${c.id}" data-k="end" value="${esc(c.end)}"></label>
-    <label class="field wide"><span>수업 날짜 (${parseDateList(c.dates).length}일) · 출처: ${esc(c.source)}</span><textarea id="d${c.id}" data-k="dates" rows="3" spellcheck="false">${esc(c.dates)}</textarea></label>
+    <label class="field wide"><span data-dl="${c.id}">수업 날짜 (${parseDateList(c.dates).length}일) · 출처: ${esc(c.source)}</span><textarea id="d${c.id}" data-k="dates" rows="3" spellcheck="false">${esc(c.dates)}</textarea></label>
+    <p class="wide hint">날짜는 한 줄에 하나씩 또는 쉼표로 적습니다(예: 4/15, 04-20, 2026-05-06). 수업 시간을 적으면 조퇴·외출처럼 몇 시간짜리 근무상황은 시간이 겹칠 때만 문제로 표시합니다.</p>
     ${c.ai ? `<p class="wide ai">${esc(c.ai)}</p>` : ""}
     ${c.img ? `<details class="wide" ${parseDateList(c.dates).length ? "" : "open"}><summary>원본 쪽 보기</summary><img class="pageimg" src="${c.img}" alt="${esc(c.source)} 원본"></details>` : ""}
     <div class="wide row"><button class="btn ghost" type="button" data-del="${c.id}">이 강좌 빼기</button></div>
-  </div>`).join("");
+    </div>
+  </details>`; }).join("");
+  updateCourseBadges();
   updateScanBox();
 }
 function updateScanBox(){
@@ -456,7 +560,8 @@ function updateScanBox(){
   const standalone = !window.claude;   // GitHub Pages 등 일반 웹사이트
   const canAi = !!aiReady || standalone;
   $("#aiLine").hidden = !canAi; $("#aiRead").hidden = !canAi;
-  $("#keyRow").hidden = !standalone; $("#keyNote").hidden = !standalone;
+  $("#keyBtn2").hidden = !standalone || hasKey();
+  updateKeyBtn();
 }
 function renderFiles(){
   const tag = f => `<span class="tag ${f.status}">${f.status==="ok"?"읽음":f.status==="warn"?"확인 필요":f.status==="ex"?"예시":"오류"}</span>`;
@@ -559,11 +664,24 @@ try{ const k = localStorage.getItem("claudeApiKey"); if (k){ $("#apiKey").value 
 function saveKeyPref(){ try{ if ($("#rememberKey").checked && $("#apiKey").value.trim()) localStorage.setItem("claudeApiKey", $("#apiKey").value.trim()); else localStorage.removeItem("claudeApiKey"); }catch{} }
 $("#rememberKey").addEventListener("change", saveKeyPref);
 $("#apiKey").addEventListener("change", saveKeyPref);
+$("#apiKey").addEventListener("input", updateScanBox);
+function hasKey(){ return !!$("#apiKey").value.trim(); }
+function updateKeyBtn(){
+  const btn = $("#keyBtn"); btn.hidden = !!window.claude;   // Claude 앱 안에서는 키가 필요 없음
+  const needs = state.courses.some(c=>c.blob && !parseDateList(c.dates).length);
+  btn.classList.toggle("set", hasKey()); btn.classList.toggle("need", !hasKey() && needs);
+  $("#keyState").textContent = hasKey() ? ($("#rememberKey").checked ? "입력됨 · 이 브라우저에 기억" : "입력됨") : needs ? "스캔본을 읽으려면 눌러서 입력" : "스캔본 PDF용 · 눌러서 입력";
+}
+function openKeyDlg(){ const d = $("#keyDlg"); if (d.showModal) d.showModal(); else d.setAttribute("open",""); $("#apiKey").focus(); }
+$("#keyBtn").addEventListener("click", openKeyDlg);
+$("#keyBtn2").addEventListener("click", openKeyDlg);
+$("#keyClear").addEventListener("click", ()=>{ $("#apiKey").value=""; $("#rememberKey").checked=false; saveKeyPref(); updateScanBox(); $("#apiKey").focus(); });
+$("#keyDlg").addEventListener("close", ()=>{ saveKeyPref(); updateScanBox(); });
 let aiBusy = false;
 $("#aiRead").addEventListener("click", async ()=>{
   if (aiBusy) return;
   if (!aiReady && window.claude) return;
-  if (!aiReady && !$("#apiKey").value.trim()){ $("#aiStatus").textContent = "먼저 Claude API 키를 넣어 주세요."; $("#apiKey").focus(); return; }
+  if (!aiReady && !hasKey()){ $("#aiStatus").textContent = "먼저 Claude API 키를 넣어 주세요."; openKeyDlg(); return; }
   const targets = state.courses.filter(c=>c.blob && !parseDateList(c.dates).length);
   if (!targets.length){ $("#aiStatus").textContent = "날짜가 비어 있는 스캔본 쪽이 없습니다."; return; }
   aiBusy = true; $("#aiRead").disabled = true;
@@ -585,7 +703,7 @@ $("#aiRead").addEventListener("click", async ()=>{
       failed++;
       if (e?.code==="not_granted"){ $("#aiStatus").textContent = "Claude 사용을 허용하지 않아 멈췄습니다. 날짜를 직접 적어 주세요."; break; }
       const st = e?.status;
-      if (st===401 || st===403){ $("#aiStatus").textContent = "API 키가 맞지 않아 멈췄습니다. 키를 다시 확인해 주세요."; break; }
+      if (st===401 || st===403){ $("#aiStatus").textContent = "API 키가 맞지 않아 멈췄습니다. 오른쪽 위 'Claude API 키' 버튼에서 다시 확인해 주세요."; break; }
       if (st===400 && /credit|balance/i.test(e?.message||"")){ $("#aiStatus").textContent = "API 계정의 크레딧이 부족해 멈췄습니다. Anthropic Console에서 충전해 주세요."; break; }
       if (st===429){ $("#aiStatus").textContent = "요청이 많아 잠시 멈췄습니다. 1분쯤 뒤 다시 눌러 주세요."; break; }
       if (e?.message && /Failed to fetch|import/i.test(e.message) && !aiReady){ $("#aiStatus").textContent = "Claude에 연결하지 못해 멈췄습니다. 인터넷 연결을 확인해 주세요."; break; }
@@ -636,11 +754,17 @@ for (const [id,fn] of [["#dropWs",fs=>handleWs(fs[0])],["#dropAt",fs=>handleAt(f
 $("#courses").addEventListener("input", e=>{
   const card = e.target.closest(".course"); const k = e.target.dataset.k; if (!card||!k) return;
   const c = state.courses.find(x=>x.id==card.dataset.id); c[k]=e.target.value;
-  if (k==="dates"){ const sp = card.querySelector(".wide span"); sp.textContent = `수업 날짜 (${parseDateList(c.dates).length}일) · 출처: ${c.source}`; }
+  if (k==="dates"){ const sp = card.querySelector(`[data-dl="${c.id}"]`); sp.textContent = `수업 날짜 (${parseDateList(c.dates).length}일) · 출처: ${c.source}`; }
+  if (k==="title") card.querySelector(".ttl").textContent = c.title || "(강좌명 없음)";
   runCheck();
 });
+$("#courses").addEventListener("toggle", e=>{ const card = e.target; if (!card.classList?.contains("course")) return; const c = state.courses.find(x=>x.id==card.dataset.id); if (c) c.open = card.open; }, true);
+$("#resultStep").addEventListener("click", e=>{ if (e.target.id!=="goEmpty") return;
+  const c = state.courses.find(x=>!parseDateList(x.dates).length); if (!c) return;
+  c.open = true; const card = document.querySelector(`.course[data-id="${c.id}"]`); card.open = true;
+  card.scrollIntoView({behavior:"smooth",block:"start"}); setTimeout(()=>$("#d"+c.id)?.focus({preventScroll:true}),300); });
 $("#courses").addEventListener("click", e=>{ const id=e.target.dataset.del; if (!id) return; state.courses = state.courses.filter(c=>c.id!=id); renderCourses(); runCheck(); });
-$("#addCourse").addEventListener("click", ()=>{ if (state.example) clearExample(); addCourse({}); renderAll(); const last = state.courses[state.courses.length-1]; $("#t"+last.id)?.focus(); });
+$("#addCourse").addEventListener("click", ()=>{ if (state.example) clearExample(); addCourse({}); const last = state.courses[state.courses.length-1]; last.open = true; renderAll(); $("#t"+last.id)?.focus(); });
 $("#teacherSel").addEventListener("change", runCheck);
 $("#onlyBad").addEventListener("change", renderResults);
 $("#holidays").addEventListener("input", runCheck);
