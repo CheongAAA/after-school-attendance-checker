@@ -115,6 +115,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .verdict.good{background:var(--ok-soft)} .verdict.good .big,.verdict.good .t{color:var(--ok)}
 .verdict.none{background:var(--sunken)}
 .notice{border:1px solid var(--warn);background:var(--warn-soft);border-radius:8px;padding:10px 14px;font-size:.9rem;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.notice.info{border-color:var(--line);background:var(--accent-soft)}
 .conflicts{display:flex;flex-direction:column;gap:8px}
 .cf{display:grid;grid-template-columns:104px 1fr;gap:12px;border:1px solid var(--line);border-left:4px solid var(--stamp);border-radius:8px;padding:10px 14px;background:var(--surface)}
 .cf.chk{border-left-color:var(--warn)}
@@ -149,7 +150,7 @@ details.fold[open] summary{margin-bottom:10px}
   <header class="top">
     <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1 1 320px">
       <h1>출석부 스캐너</h1>
-      <p class="lede">근무상황목록과 내가 진행한 방과후 출석부를 올리면, 수업 날짜가 학사일정상 휴일이나 내 근무상황(연가·조퇴·출장 등)과 겹치는지 바로 알려 줍니다. 파일은 이 브라우저 안에서만 읽습니다.</p>
+      <p class="lede">근무상황목록과 내가 진행한 방과후·기초학력 출석부를 올리면, 수업 날짜가 학사일정상 휴일이나 내 근무상황(연가·조퇴·출장 등)과 겹치는지 바로 알려 줍니다. 파일은 이 브라우저 안에서만 읽습니다.</p>
     </div>
     <button class="keybtn" id="keyBtn" type="button" hidden aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15.5 7.5a3.5 3.5 0 1 1-4.9 3.2L4 17.3V20h2.7v-1.8h1.8v-1.8h1.8l1.9-1.9a3.5 3.5 0 0 1 3.3-7z"/><circle cx="16" cy="8" r="1" fill="currentColor"/></svg>
@@ -170,13 +171,18 @@ details.fold[open] summary{margin-bottom:10px}
         <div class="filelist" id="listWs"></div>
       </div>
       <div class="drop" id="dropAt">
-        <h3>방과후 출석부</h3>
-        <p class="hint">엑셀(.xlsx, .xls, .csv) 또는 PDF. 여러 개를 한 번에 올려도 됩니다.</p>
+        <h3>방과후·기초학력 출석부</h3>
+        <p class="hint">엑셀(.xlsx, .xls, .csv), 한글(.hwpx) 또는 PDF. 여러 개를 한 번에 올려도 됩니다. 미래 창의 점프업 강의 출석부, 1:1 맞춤지원 지도 일지 양식도 읽습니다.</p>
         <label class="btn" for="fileAt">파일 선택</label>
-        <input type="file" id="fileAt" accept=".xlsx,.xls,.csv,.pdf" multiple>
+        <input type="file" id="fileAt" accept=".xlsx,.xls,.csv,.pdf,.hwpx,.hwp" multiple>
         <div class="filelist" id="listAt"></div>
       </div>
     </div>
+    <div class="row">
+      <label class="field" style="max-width:260px"><span>내 이름 (점검할 교사)</span><select id="teacherSel"></select></label>
+      <p class="hint" style="flex:1 1 260px">근무상황목록의 이름으로 자동으로 고릅니다. 출석부 파일에 여러 선생님 강좌가 들어 있어도 내 강좌만 보여 주고 점검합니다.</p>
+    </div>
+    <div class="notice info" id="hiddenNote" hidden></div>
   </section>
 
   <section class="step" id="resultStep">
@@ -201,7 +207,6 @@ details.fold[open] summary{margin-bottom:10px}
     <p class="hint" style="margin-top:-6px">자동으로 읽은 내용이 맞는지 궁금할 때만 펼쳐 보세요.</p>
     <div class="row">
       <label class="field" style="max-width:160px"><span>학년도</span><input type="number" id="schoolYear" value="2026" min="2020" max="2040"></label>
-      <label class="field" style="max-width:260px"><span>점검할 교사 (근무상황목록 기준)</span><select id="teacherSel"></select></label>
     </div>
 
     <div class="scanbox" id="scanBox" hidden>
@@ -277,8 +282,9 @@ const state = {
   wsFile: null,           // {name, status, msg}
   atFiles: [],            // [{name,status,msg}]
   ws: [],                 // {name,type,start:Date,end:Date,status,deleted,excluded,reason}
-  courses: [],            // {id,title,teacher,dates:string,start,end,source}
-  results: []
+  courses: [],            // {id,title,teacher,dates:string,start,end,source,note}
+  results: [],
+  showAll: false          // 다른 교사 강좌도 보기
 };
 let cid = 0;
 
@@ -303,12 +309,30 @@ function parseDateToken(v){
   if (m){ const mo=+m[1], d=+m[2]; if (mo>=1&&mo<=12&&d>=1&&d<=31) return mkDate(yearFor(mo),mo,d); }
   return null;
 }
-// 자유 입력 문자열에서 날짜 여러 개 뽑기
-function parseDateList(text){
+// 자유 입력 문자열에서 날짜 여러 개 뽑기. "5/19 16:30~17:15"처럼 날짜마다 수업 시간을 붙여도 됩니다.
+const TIME_RE = /(\d{1,2}:\d{2})\s*[~\-–]\s*(\d{1,2}:\d{2})/;
+function parseEntries(text){
   const out=[]; const parts = String(text||"").split(/[\n,;\t]+/);
-  for (const p of parts){ const d = parseDateToken(p); if (d) out.push(d); }
+  for (const p of parts){
+    const tm = p.match(TIME_RE);
+    const d = parseDateToken(tm ? p.replace(tm[0],"").replace(/\(\s*\d+\s*분\s*\)/,"") : p);
+    if (d) out.push({d, s: tm ? tm[1] : "", e: tm ? tm[2] : ""});
+  }
   return out;
 }
+function parseDateList(text){ return parseEntries(text).map(x=>x.d); }
+// 표 칸 하나에서 날짜 읽기 (기초학력 출석부처럼 "5. 19.(화) 16:30~17:15 (45분)", "결강 사유: …"가 함께 적힌 칸)
+function cellEntry(v){
+  if (v instanceof Date || typeof v === "number"){ const d = parseDateToken(v); return d ? {d, s:"", e:"", example:false, cancelled:false} : null; }
+  const t = clean(v); if (!t) return null;
+  const m = t.match(/(?<![\d.:])(?:(\d{4})\s*[.\-\/년]\s*)?(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})(?![\d:])/);
+  if (!m) return null;
+  const mo = +m[2], dd = +m[3]; if (mo<1||mo>12||dd<1||dd>31) return null;
+  const d = mkDate(m[1] ? +m[1] : yearFor(mo), mo, dd); if (!d) return null;
+  const tm = t.match(TIME_RE);
+  return {d, s: tm ? tm[1] : "", e: tm ? tm[2] : "", example: /작성\s*예시/.test(t), cancelled: /결강/.test(t) && !/보강/.test(t)};
+}
+const normName = s => clean(s).replace(/\s+/g,"");
 function parseTime(s){ const m = String(s||"").match(/^(\d{1,2}):(\d{2})/); return m ? (+m[1])*60 + (+m[2]) : null; }
 
 /* ---------- holidays ---------- */
@@ -373,34 +397,120 @@ function parseWorkStatus(wb){
   return list;
 }
 
-/* ---------- 출석부 (엑셀) ---------- */
+/* ---------- 출석부 (엑셀·한글 표) ---------- */
+// "담당교사: 홍길동 (인)", "지도교사: ○○중학교 교사 홍길동 (인)" 에서 이름만
 function teacherFrom(text){
-  const m = clean(text).match(/담당\s*교사\s*[:：]?\s*([가-힣A-Za-z]{2,10})/);
+  const m = clean(text).match(/(?:담당|지도)\s*(?:교사|강사)\s*[:：]?\s*(?:[^:：]*?교사\s+)?([가-힣]{2,5})(?![가-힣])/);
   return m ? m[1] : "";
 }
-function parseAttendanceWb(wb, fname){
-  const courses=[];
-  for (const {name:sheetName, rows} of sheetRows(wb)){
-    for (let i=0;i<rows.length;i++){
-      const r = rows[i]; const j = r.findIndex(c=>/^(날\s*짜|수업일|일자|수업\s*일자)$/.test(clean(c)));
-      if (j<0) continue;
-      const dates=[]; const sess=[];
-      const prev = rows[i-1]||[];
-      // 가로 방향: 같은 행 오른쪽
-      for (let k=j+1;k<r.length;k++){ const d = parseDateToken(r[k]); if (d){ dates.push(d); sess.push(clean(prev[k]) || ""); } }
-      // 세로 방향: 아래쪽 열
-      if (!dates.length){ for (let k=i+1;k<rows.length;k++){ const d = parseDateToken(rows[k][j]); if (d) dates.push(d); else if (clean(rows[k][j])==="" && dates.length) break; } }
-      if (!dates.length) continue;
-      let title="", teacher="";
-      for (let k=i-1;k>=Math.max(0,i-6);k--){
-        const cells = rows[k].map(clean).filter(Boolean); const line = cells.join(" ");
-        if (!teacher) teacher = teacherFrom(line);
-        if (!title && cells.length && !/담당|차시|연번/.test(line) && cells.length<=2 && line.length>=3) title = cells[0];
-      }
-      courses.push({title: title || `${fname}${wb.SheetNames.length>1?" · "+sheetName:""}`, teacher, dates});
+// 표 위쪽 줄들(가까운 줄부터)에서 강좌명·담당교사 찾기
+function pickMeta(lines){
+  let title="", teacher="";
+  for (const cells of lines){
+    const line = cells.join(" ");
+    if (!teacher) teacher = teacherFrom(line);
+    const m = line.match(/강\s*좌\s*명\s*[:：]\s*(.+)/);
+    if (m && !title) title = clean(m[1]);
+  }
+  if (!title){
+    for (const cells of lines){
+      const line = cells.join(" ");
+      if (cells.length && cells.length<=2 && line.length>=3 && !/담당|지도\s*교사|차시|연번|출석\s*\/|결석|^[￭■□▶※○●◎◆◇·\-<]/.test(line)){ title = clean(cells[0].replace(/^[\s￭■□▶]+/,"")); break; }
     }
   }
+  return {title, teacher};
+}
+const HEAD_RE = /^(날\s*짜|수업\s*일|일\s*자|수업\s*일\s*자|수업\s*일\s*시|일\s*시|학생\s*명)$/;
+// rows: 2차원 배열 (엑셀 시트, 또는 한글 문서를 줄·표로 펼친 것)
+function parseRows(rows, fallbackTitle){
+  const courses=[];
+  for (let i=0;i<rows.length;i++){
+    const r = rows[i]||[]; const j = r.findIndex(c=>HEAD_RE.test(clean(c)));
+    if (j<0) continue;
+    const head = clean(r[j]);
+    const entries=[], cancelled=[];
+    // 가로 방향: 같은 행 오른쪽 (일반 방과후 출석부)
+    if (!/학생/.test(head)) for (let k=j+1;k<r.length;k++){ const d = parseDateToken(r[k]); if (d) entries.push({d,s:"",e:""}); }
+    // 세로 방향: 아래쪽 칸 (기초학력 점프업 출석부, 1:1 지도 일지)
+    if (!entries.length){
+      let blank=0;
+      for (let k=i+1;k<rows.length;k++){
+        const row = rows[k]||[]; const v = row[j];
+        if (HEAD_RE.test(clean(v))) break;
+        if (!row.some(x=>clean(x))){ if (++blank>=3) break; continue; } blank=0;
+        const en = cellEntry(v); if (!en || en.example) continue;
+        if (en.cancelled) cancelled.push(en.d); else entries.push(en);
+      }
+    }
+    if (!entries.length && !cancelled.length) continue;
+    const above=[]; for (let k=i-1;k>=Math.max(0,i-8);k--) above.push((rows[k]||[]).map(clean).filter(Boolean));
+    const meta = pickMeta(above);
+    courses.push({title: meta.title || fallbackTitle, teacher: meta.teacher, entries, cancelled});
+  }
   return courses;
+}
+function parseAttendanceWb(wb, fname){
+  const out=[];
+  for (const {name:sheetName, rows} of sheetRows(wb)) out.push(...parseRows(rows, `${fname}${wb.SheetNames.length>1?" · "+sheetName:""}`));
+  return out;
+}
+
+/* ---------- 출석부 (한글 .hwpx) ---------- */
+// hwpx는 zip 안의 XML. 브라우저 기본 기능(DecompressionStream)으로 풉니다.
+async function unzipEntries(buf, want){
+  const u8 = new Uint8Array(buf), dv = new DataView(buf); const out = new Map();
+  let eocd = -1; for (let i=u8.length-22;i>=Math.max(0,u8.length-66000);i--){ if (dv.getUint32(i,true)===0x06054b50){ eocd=i; break; } }
+  if (eocd<0) throw new Error("한글(hwpx) 파일 구조를 읽지 못했습니다.");
+  const n = dv.getUint16(eocd+10,true); let p = dv.getUint32(eocd+16,true);
+  const dec = new TextDecoder();
+  for (let i=0;i<n;i++){
+    if (dv.getUint32(p,true)!==0x02014b50) break;
+    const method = dv.getUint16(p+10,true), csize = dv.getUint32(p+20,true);
+    const nl = dv.getUint16(p+28,true), el = dv.getUint16(p+30,true), cl = dv.getUint16(p+32,true), lo = dv.getUint32(p+42,true);
+    const name = dec.decode(u8.subarray(p+46,p+46+nl)); p += 46+nl+el+cl;
+    if (!want(name)) continue;
+    const start = lo + 30 + dv.getUint16(lo+26,true) + dv.getUint16(lo+28,true);
+    const data = u8.subarray(start, start+csize);
+    if (method===0) out.set(name, dec.decode(data));
+    else if (method===8){
+      if (!window.DecompressionStream) throw new Error("이 브라우저는 한글(hwpx) 파일을 풀 수 없습니다. 최신 Chrome·Edge에서 열거나 PDF로 저장해 올려 주세요.");
+      const ab = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+      out.set(name, dec.decode(ab));
+    }
+  }
+  return out;
+}
+function hwpxRows(xml){
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  const rows=[];
+  const near = (el,name) => { let x = el.parentElement; while (x && x.localName!==name) x = x.parentElement; return x; };
+  const ownText = p => [...p.getElementsByTagNameNS("*","t")].filter(t=>near(t,"p")===p).map(t=>t.textContent).join("");
+  const cellText = tc => [...tc.getElementsByTagNameNS("*","p")].filter(p=>near(p,"tc")===tc).map(ownText).map(clean).filter(Boolean).join(" ");
+  const table = tbl => {
+    const grid=[];
+    for (const tc of tbl.getElementsByTagNameNS("*","tc")){
+      if (near(tc,"tbl")!==tbl) continue;
+      const a = [...tc.children].find(x=>x.localName==="cellAddr");
+      const r = a ? +a.getAttribute("rowAddr") : grid.length, c = a ? +a.getAttribute("colAddr") : 0;
+      (grid[r] ||= [])[c] = cellText(tc);
+    }
+    for (let i=0;i<grid.length;i++){ grid[i] = Array.from(grid[i]||[], x=>x ?? ""); }
+    rows.push(...grid);
+  };
+  const walk = el => { for (const ch of el.children){
+    if (ch.localName==="tbl") table(ch);
+    else if (ch.localName==="p"){ const t = clean(ownText(ch)); if (t) rows.push([t]); walk(ch); }
+    else walk(ch);
+  } };
+  walk(doc.documentElement);
+  return rows;
+}
+async function parseAttendanceHwpx(buf, fname){
+  const files = await unzipEntries(buf, n=>/^Contents\/section\d+\.xml$/i.test(n));
+  const names = [...files.keys()].sort((a,b)=>parseInt(a.match(/\d+/))-parseInt(b.match(/\d+/)));
+  if (!names.length) throw new Error("한글(hwpx) 본문을 찾지 못했습니다.");
+  const rows=[]; for (const n of names) rows.push(...hwpxRows(files.get(n)));
+  return parseRows(rows, fname);
 }
 
 /* ---------- 출석부 (PDF, 글자가 있는 PDF만) ---------- */
@@ -419,6 +529,8 @@ async function parseAttendancePdf(buf, fname){
       if (!L){ L={y,items:[]}; lines.push(L); } L.items.push(it);
     }
     lines.forEach(L=>{ L.items.sort((a,b)=>a.transform[4]-b.transform[4]); L.text = clean(L.items.map(i=>i.str).join("")); });
+    const before = courses.length;
+    // 1) 일반 방과후 출석부: '날짜' 줄 오른쪽에 날짜가 가로로
     lines.forEach((L,idx)=>{
       if (!/날\s*짜/.test(L.text)) return;
       const after = L.text.slice(L.text.search(/날\s*짜/)+2);
@@ -428,8 +540,46 @@ async function parseAttendancePdf(buf, fname){
       for (let k=idx-1;k>=Math.max(0,idx-6);k--){ const t = lines[k].text;
         if (!teacher) teacher = teacherFrom(t);
         if (!title && !/담당|차시|연번|\d+\s+\d+\s+\d+/.test(t) && t.length>=3) title = t; }
-      courses.push({title: title || `${fname} ${p}쪽`, teacher, dates});
+      courses.push({title: title || `${fname} ${p}쪽`, teacher, entries: dates.map(d=>({d,s:"",e:""})), cancelled:[]});
     });
+    // 2) 1:1 맞춤지원 지도 일지처럼 '날짜' 칸 아래로 날짜가 세로로
+    if (courses.length===before) lines.forEach((L,idx)=>{
+      const h = L.items.find(it=>/^날\s*짜$/.test(clean(it.str))); if (!h) return;
+      const hx = h.transform[4] + (h.width||0)/2, tol = Math.max(18, (h.width||0));
+      const entries=[], cancelled=[];
+      for (let k=idx+1;k<lines.length;k++){
+        if (lines[k].items.some(it=>/^날\s*짜$/.test(clean(it.str)))) break;
+        const txt = lines[k].items.filter(it=>Math.abs(it.transform[4]+(it.width||0)/2-hx)<tol).map(it=>it.str).join("");
+        const en = cellEntry(txt); if (!en || en.example) continue;
+        (en.cancelled ? cancelled : entries).push(en.cancelled ? en.d : en);
+      }
+      if (!entries.length && !cancelled.length) return;
+      const meta = pickMeta(lines.slice(0,idx).reverse().map(l=>[l.text]));
+      const named = lines.slice(0,idx).find(l=>/일지|출석부/.test(l.text));
+      courses.push({title: named ? named.text : (meta.title || `${fname} ${p}쪽`), teacher: meta.teacher, entries, cancelled});
+    });
+    // 3) 미래 창의 점프업 강의 출석부처럼 왼쪽 칸에 "5. 19.(화) 16:30~17:15" 형식
+    if (courses.length===before){
+      const text = lines.map(l=>l.text).join("\n");
+      const re = /(?<![\d.])(?:(\d{4})\s*\.\s*)?(\d{1,2})\s*\.\s*(\d{1,2})\s*\.?\s*\(\s*[월화수목금토일]\s*\)/g;
+      const ms = [...text.matchAll(re)];
+      const entries=[], cancelled=[];
+      ms.forEach((m,i)=>{
+        const prevEnd = i ? ms[i-1].index + ms[i-1][0].length : 0;
+        const nextStart = i+1<ms.length ? ms[i+1].index : text.length;
+        const beforeTxt = text.slice(prevEnd, m.index), afterTxt = text.slice(m.index + m[0].length, nextStart);
+        if (/작성\s*예시/.test(beforeTxt.split("\n").slice(-2).join(" "))) return;
+        const en = cellEntry(m[0] + " " + afterTxt); if (!en) return;
+        if (en.cancelled) cancelled.push(en.d); else entries.push(en);
+      });
+      if (entries.length || cancelled.length){
+        const tl = lines.find(l=>/강\s*좌\s*명\s*[:：]/.test(l.text));
+        const teacher = lines.map(l=>teacherFrom(l.text)).find(Boolean) || "";
+        const last = courses[courses.length-1];
+        if (!tl && !teacher && last && last.continued){ last.entries.push(...entries); last.cancelled.push(...cancelled); }
+        else courses.push({title: tl ? clean(tl.text.replace(/.*강\s*좌\s*명\s*[:：]/,"")) : `${fname} ${p}쪽`, teacher, entries, cancelled, continued:true});
+      }
+    }
   }
   const pages=[];
   if (!anyText){
@@ -445,16 +595,33 @@ async function parseAttendancePdf(buf, fname){
   return {courses, scanned: !anyText, pages};
 }
 
+/* ---------- 내 강좌만 ---------- */
+function isMine(c, me){ return !me || !clean(c.teacher) || normName(c.teacher)===normName(me); }
+function visibleCourses(){ const me = $("#teacherSel").value; return state.showAll ? state.courses : state.courses.filter(c=>isMine(c,me)); }
+function renderHiddenNote(){
+  const me = $("#teacherSel").value; const el = $("#hiddenNote");
+  const others = state.courses.filter(c=>!isMine(c,me));
+  if (!me || !others.length){ el.hidden = true; return; }
+  const names = [...new Set(others.map(c=>clean(c.teacher)))];
+  const mine = state.courses.length - others.length;
+  const who = names.slice(0,4).join(", ") + (names.length>4 ? ` 외 ${names.length-4}명` : "");
+  el.hidden = false;
+  el.innerHTML = state.showAll
+    ? `<span>다른 선생님 강좌 ${others.length}개도 함께 보고 있어요. 근무상황은 ${esc(me)} 선생님 것으로만 비교합니다.</span><button class="btn ghost" type="button" id="toggleAll">내 강좌만 보기</button>`
+    : `<span>${mine ? `${esc(me)} 선생님 강좌 ${mine}개만 보여 줍니다.` : `<b>올린 출석부에서 ${esc(me)} 선생님 강좌를 찾지 못했어요.</b> 위의 '내 이름'이 맞는지 확인해 주세요.`} 다른 선생님 강좌 ${others.length}개(${esc(who)})는 숨겼어요.</span><button class="btn ghost" type="button" id="toggleAll">모두 보기</button>`;
+}
+
 /* ---------- 비교 ---------- */
 function runCheck(){
   const hol = getHolidays();
   const teacher = $("#teacherSel").value;
-  const ws = state.ws.filter(w=>!w.excluded && (!teacher || w.name===teacher));
+  const ws = state.ws.filter(w=>!w.excluded && (!teacher || normName(w.name)===normName(teacher)));
   const res=[];
-  for (const c of state.courses){
-    const dates = parseDateList(c.dates).sort((a,b)=>a-b);
-    const cs = parseTime(c.start), ce = parseTime(c.end);
-    dates.forEach((d,idx)=>{
+  for (const c of visibleCourses()){
+    const list = parseEntries(c.dates).sort((a,b)=>a.d-b.d);
+    list.forEach((en,idx)=>{
+      const d = en.d;
+      const cs = parseTime(en.s || c.start), ce = parseTime(en.e || c.end);
       const key = ymd(d); const reasons=[]; const items=[]; let level="good";
       const add = (kind,label,text)=>{ items.push({kind,label,text}); reasons.push(kind==="note" ? `참고: ${label} ${text}` : `${label}: ${text}`); };
       const dow = d.getDay();
@@ -488,7 +655,7 @@ const LV = {bad:["문제","bad"], chk:["확인","chk"], good:["정상","good"]};
 function renderResults(){
   const r = state.results; const bad = r.filter(x=>x.level==="bad"), chk = r.filter(x=>x.level==="chk");
   const badDays = new Set(bad.map(x=>x.date)).size;
-  const empty = state.courses.filter(c=>!parseDateList(c.dates).length);
+  const empty = visibleCourses().filter(c=>!parseDateList(c.dates).length);
   const v = $("#verdict");
   if (!r.length){ v.className="verdict none"; v.innerHTML = `<div><div class="t">아직 점검할 수업일이 없어요</div><div class="s">위에서 출석부를 올리면 바로 결과가 나옵니다.</div></div>`; }
   else if (bad.length){ v.className="verdict bad"; v.innerHTML = `<div class="big">${badDays}일</div><div><div class="t">휴일이나 근무상황과 겹치는 수업일이 있어요</div><div class="s">수업일 ${r.length}일 중 ${bad.length}건이 겹칩니다. 아래에서 날짜와 이유를 확인하세요.</div></div>`; }
@@ -512,15 +679,17 @@ function renderResults(){
   updateCourseBadges();
 }
 function updateCourseBadges(){
-  for (const c of state.courses){
+  const vis = visibleCourses();
+  for (const c of vis){
     const el = document.querySelector(`[data-badge="${c.id}"]`); if (!el) continue;
     const n = parseDateList(c.dates).length;
     const bad = state.results.filter(x=>x.cid===c.id && x.level==="bad").length;
     el.innerHTML = !n ? `<span class="pill chk">날짜 입력 필요</span>` : bad ? `<span class="pill bad">겹침 ${bad}건</span>` : `<span class="pill good">이상 없음</span>`;
     const m = document.querySelector(`[data-meta="${c.id}"]`); if (m) m.textContent = `${c.teacher||"담당교사 미상"} · 수업 ${n}일`;
   }
-  const total = state.courses.reduce((s,c)=>s+parseDateList(c.dates).length,0);
-  $("#courseMeta").textContent = state.courses.length ? `강좌 ${state.courses.length}개 · 수업일 ${total}일 · 강좌를 누르면 날짜가 펼쳐집니다` : "";
+  const total = vis.reduce((s,c)=>s+parseDateList(c.dates).length,0);
+  const hid = state.courses.length - vis.length;
+  $("#courseMeta").textContent = vis.length ? `강좌 ${vis.length}개 · 수업일 ${total}일 · 강좌를 누르면 날짜가 펼쳐집니다${hid?` · 다른 선생님 강좌 ${hid}개 숨김`:""}` : (hid ? `다른 선생님 강좌 ${hid}개 숨김` : "");
 }
 function renderWs(){
   $("#wsCount").textContent = state.ws.length;
@@ -528,16 +697,25 @@ function renderWs(){
     <td>${esc(w.name)}</td><td>${esc(w.type)}</td><td class="mono">${ymd(w.start)} ${w.timed?hm(w.start):""}</td><td class="mono">${ymd(w.end)} ${w.timed?hm(w.end):""}</td>
     <td>${esc(w.status)}</td><td>${w.excluded?"제외":"비교"}</td></tr>`).join("")
     : `<tr><td colspan="6" class="empty">근무상황목록을 올려 주세요.</td></tr>`;
-  const names = [...new Set(state.ws.map(w=>w.name))];
+  renderTeacherSel();
+}
+// 내 이름 고르기: 근무상황목록 이름 + 출석부에 적힌 담당교사 이름
+function renderTeacherSel(){
+  const wsNames = [...new Set(state.ws.map(w=>clean(w.name)).filter(Boolean))];
+  const names = [...wsNames];
+  for (const t of state.courses.map(c=>clean(c.teacher)).filter(Boolean)) if (!names.some(n=>normName(n)===normName(t))) names.push(t);
   const sel = $("#teacherSel"); const prev = sel.value;
-  sel.innerHTML = (names.length>1?`<option value="">전체</option>`:"") + names.map(n=>`<option>${esc(n)}</option>`).join("") || `<option value="">(근무상황목록 없음)</option>`;
-  const guess = state.courses.map(c=>c.teacher).find(t=>names.includes(t));
-  sel.value = names.includes(prev) ? prev : (guess || names[0] || "");
+  let saved = ""; try{ saved = localStorage.getItem("myTeacherName") || ""; }catch{}
+  sel.innerHTML = `<option value="">${names.length ? "전체 (모든 선생님)" : "(파일을 올리면 고를 수 있어요)"}</option>` + names.map(n=>`<option>${esc(n)}</option>`).join("");
+  const has = v => v && names.includes(v);
+  const guess = state.courses.map(c=>clean(c.teacher)).find(t=>wsNames.some(n=>normName(n)===normName(t)));
+  sel.value = has(prev) ? prev : wsNames.length===1 ? wsNames[0] : has(saved) ? saved : guess ? wsNames.find(n=>normName(n)===normName(guess)) : (wsNames[0] || (names.length===1 ? names[0] : ""));
 }
 function renderCourses(){
-  const box = $("#courses");
-  if (!state.courses.length){ box.innerHTML = `<p class="empty">출석부를 올리면 강좌가 여기에 나옵니다. 스캔본이라 읽지 못했다면 '강좌 직접 추가'로 날짜를 적어 주세요.</p>`; updateCourseBadges(); updateScanBox(); return; }
-  box.innerHTML = state.courses.map(c=>{ const open = c.open ?? !parseDateList(c.dates).length; return `<details class="course" data-id="${c.id}" ${open?"open":""}>
+  const box = $("#courses"); const vis = visibleCourses();
+  renderHiddenNote();
+  if (!vis.length){ box.innerHTML = state.courses.length ? `<p class="empty">내 강좌가 없어요. 맨 위 '내 이름'을 확인하거나 '모두 보기'를 눌러 주세요.</p>` : `<p class="empty">출석부를 올리면 강좌가 여기에 나옵니다. 스캔본이라 읽지 못했다면 '강좌 직접 추가'로 날짜를 적어 주세요.</p>`; updateCourseBadges(); updateScanBox(); return; }
+  box.innerHTML = vis.map(c=>{ const open = c.open ?? !parseDateList(c.dates).length; return `<details class="course" data-id="${c.id}" ${open?"open":""}>
     <summary><span class="ttl">${esc(c.title)||"(강좌명 없음)"}</span><span class="meta" data-meta="${c.id}"></span><span data-badge="${c.id}"></span></summary>
     <div class="body">
     <label class="field"><span>강좌명</span><input type="text" id="t${c.id}" data-k="title" value="${esc(c.title)}"></label>
@@ -545,7 +723,8 @@ function renderCourses(){
     <label class="field"><span>수업 시작 (선택)</span><input type="time" id="s${c.id}" data-k="start" value="${esc(c.start)}"></label>
     <label class="field"><span>수업 끝 (선택)</span><input type="time" id="e${c.id}" data-k="end" value="${esc(c.end)}"></label>
     <label class="field wide"><span data-dl="${c.id}">수업 날짜 (${parseDateList(c.dates).length}일) · 출처: ${esc(c.source)}</span><textarea id="d${c.id}" data-k="dates" rows="3" spellcheck="false">${esc(c.dates)}</textarea></label>
-    <p class="wide hint">날짜는 한 줄에 하나씩 또는 쉼표로 적습니다(예: 4/15, 04-20, 2026-05-06). 수업 시간을 적으면 조퇴·외출처럼 몇 시간짜리 근무상황은 시간이 겹칠 때만 문제로 표시합니다.</p>
+    <p class="wide hint">날짜는 한 줄에 하나씩 또는 쉼표로 적습니다(예: 4/15, 04-20, 2026-05-06). 날짜마다 시간이 다르면 <span class="mono">5/19 16:30~17:15</span>처럼 붙여 적습니다. 수업 시간을 적으면 조퇴·외출처럼 몇 시간짜리 근무상황은 시간이 겹칠 때만 문제로 표시합니다.</p>
+    ${c.note ? `<p class="wide hint">${esc(c.note)}</p>` : ""}
     ${c.ai ? `<p class="wide ai">${esc(c.ai)}</p>` : ""}
     ${c.img ? `<details class="wide" ${parseDateList(c.dates).length ? "" : "open"}><summary>원본 쪽 보기</summary><img class="pageimg" src="${c.img}" alt="${esc(c.source)} 원본"></details>` : ""}
     <div class="wide row"><button class="btn ghost" type="button" data-del="${c.id}">이 강좌 빼기</button></div>
@@ -555,7 +734,7 @@ function renderCourses(){
   updateScanBox();
 }
 function updateScanBox(){
-  const scans = state.courses.filter(c=>c.blob);
+  const scans = visibleCourses().filter(c=>c.blob);
   $("#scanBox").hidden = !scans.length;
   const standalone = !window.claude;   // GitHub Pages 등 일반 웹사이트
   const canAi = !!aiReady || standalone;
@@ -569,10 +748,20 @@ function renderFiles(){
   $("#listAt").innerHTML = state.atFiles.map(f=>`<div class="f">${tag(f)}<span>${esc(f.name)}</span><span class="hint">${esc(f.msg)}</span></div>`).join("");
   $("#exampleBanner").hidden = !state.example;
 }
-function datesToText(ds){ return ds.map(d=>`${d.getMonth()+1}/${d.getDate()}`).join(", "); }
-function addCourse(c){ state.courses.push({id:++cid, title:c.title||"", teacher:c.teacher||"", dates:c.dates||"", start:c.start||"", end:c.end||"", source:c.source||"직접 입력", img:c.img||"", blob:c.blob||null, ai:c.ai||""}); }
+function dateLabel(d){ const m = d.getMonth()+1; return d.getFullYear()===yearFor(m) ? `${m}/${d.getDate()}` : ymd(d); }
+function datesToText(ds){ return ds.map(dateLabel).join(", "); }
+function addCourse(c){ state.courses.push({id:++cid, title:c.title||"", teacher:c.teacher||"", dates:c.dates||"", start:c.start||"", end:c.end||"", source:c.source||"직접 입력", img:c.img||"", blob:c.blob||null, ai:c.ai||"", note:c.note||""}); }
+// 파서 결과({title,teacher,entries,cancelled})를 강좌로. 시간이 모두 같으면 수업 시작·끝 칸에, 다르면 날짜 옆에 적습니다.
+function addParsed(c, source){
+  const times = new Set(c.entries.map(e=>e.s ? `${e.s}~${e.e}` : ""));
+  const one = times.size<=1; const [s="",e=""] = one ? ([...times][0]||"").split("~") : [];
+  const pad5 = t => t ? t.replace(/^(\d):/,"0$1:") : "";
+  const dates = one ? datesToText(c.entries.map(x=>x.d)) : c.entries.map(x=>dateLabel(x.d) + (x.s ? ` ${x.s}~${x.e}` : "")).join("\n");
+  const note = c.cancelled?.length ? `결강 ${c.cancelled.length}회(${datesToText(c.cancelled)})는 수업하지 않은 날이라 점검에서 뺐습니다.` : "";
+  addCourse({title:c.title, teacher:c.teacher, dates, start:pad5(s), end:pad5(e), source, note});
+}
 function clearExample(){ if (state.example){ state.example=false; state.ws=[]; state.wsFile=null; state.courses=[]; state.atFiles=[]; } }
-function renderAll(){ renderFiles(); renderCourses(); renderWs(); runCheck(); }
+function renderAll(){ renderFiles(); renderWs(); renderCourses(); runCheck(); }
 
 /* ---------- 파일 처리 ---------- */
 async function readWb(file){ const buf = await file.arrayBuffer(); return XLSX.read(buf,{type:"array",cellDates:true}); }
@@ -587,6 +776,11 @@ async function handleWs(file){
   }catch(e){ state.wsFile={name:file.name,status:"err",msg:"파일을 열지 못했습니다: "+e.message}; }
   renderAll();
 }
+function okMsg(name, courses){
+  const n = courses.reduce((s,c)=>s+c.entries.length,0), x = courses.reduce((s,c)=>s+(c.cancelled?.length||0),0);
+  const t = new Set(courses.map(c=>c.teacher).filter(Boolean)).size;
+  return {name, status:"ok", msg:`강좌 ${courses.length}개, 수업일 ${n}일${x?` (결강 ${x}회 제외)`:""}${t>1?` · 선생님 ${t}명`:""}`};
+}
 async function handleAt(files){
   if (!files.length) return;
   if (state.example){ state.example=false; state.ws=[]; state.wsFile=null; state.courses=[]; state.atFiles=[]; }
@@ -599,12 +793,18 @@ async function handleAt(files){
           pages.forEach((pg,i)=>addCourse({title:`${file.name.replace(/\.pdf$/i,"")} ${i+1}쪽`, source:`${file.name} ${i+1}쪽 (스캔본)`, img: pg.url, blob: pg.blob}));
         }
         else if (!courses.length){ state.atFiles.push({name:file.name,status:"warn",msg:"'날짜' 줄을 찾지 못했습니다. 날짜를 직접 적어 주세요."}); addCourse({title:file.name.replace(/\.pdf$/i,""),source:file.name}); }
-        else { courses.forEach(c=>addCourse({...c,dates:datesToText(c.dates),source:file.name})); state.atFiles.push({name:file.name,status:"ok",msg:`강좌 ${courses.length}개, 수업일 ${courses.reduce((s,c)=>s+c.dates.length,0)}일`}); }
+        else { courses.forEach(c=>addParsed(c,file.name)); state.atFiles.push(okMsg(file.name, courses)); }
+      } else if (/\.hwp$/i.test(file.name)){
+        state.atFiles.push({name:file.name,status:"err",msg:"예전 한글 형식(.hwp)은 읽을 수 없습니다. 한글에서 '다른 이름으로 저장'으로 .hwpx 또는 PDF로 저장해 올려 주세요."});
+      } else if (/\.hwpx$/i.test(file.name)){
+        const courses = await parseAttendanceHwpx(await file.arrayBuffer(), file.name.replace(/\.\w+$/,""));
+        if (!courses.length){ state.atFiles.push({name:file.name,status:"warn",msg:"'날짜' 칸을 찾지 못했습니다. 날짜를 직접 적어 주세요."}); addCourse({title:file.name.replace(/\.\w+$/,""),source:file.name}); }
+        else { courses.forEach(c=>addParsed(c,file.name)); state.atFiles.push(okMsg(file.name, courses)); }
       } else {
         if (!window.XLSX) throw new Error("엑셀 읽기 도구를 불러오지 못했습니다.");
         const courses = parseAttendanceWb(await readWb(file), file.name.replace(/\.\w+$/,""));
         if (!courses.length){ state.atFiles.push({name:file.name,status:"warn",msg:"'날짜' 행을 찾지 못했습니다. 날짜를 직접 적어 주세요."}); addCourse({title:file.name.replace(/\.\w+$/,""),source:file.name}); }
-        else { courses.forEach(c=>addCourse({...c,dates:datesToText(c.dates),source:file.name})); state.atFiles.push({name:file.name,status:"ok",msg:`강좌 ${courses.length}개, 수업일 ${courses.reduce((s,c)=>s+c.dates.length,0)}일`}); }
+        else { courses.forEach(c=>addParsed(c,file.name)); state.atFiles.push(okMsg(file.name, courses)); }
       }
     }catch(e){ state.atFiles.push({name:file.name,status:"err",msg:"파일을 열지 못했습니다: "+e.message}); }
   }
@@ -621,9 +821,11 @@ let aiReady = null;
     aiReady = sample; updateScanBox();
   }catch{}
 })();
-const AI_PROMPT = `이 이미지는 학교 방과후학교 출석부의 한 쪽입니다.
-표마다 맨 위에 강좌명, 오른쪽 위에 "담당교사 : 이름"이 있고, 표 머리에 "차시" 행과 "날짜" 행이 있습니다.
-"날짜" 행에 적힌 수업 날짜(손글씨 포함)를 차시 순서대로 모두 읽어 주세요. 학생 이름과 출결 표시는 읽지 마세요.
+const AI_PROMPT = `이 이미지는 학교 방과후학교 또는 기초학력 방과후 교실 출석부의 한 쪽입니다.
+표마다 맨 위에 강좌명, 오른쪽 위에 "담당교사 : 이름"(또는 "지도교사: … 교사 이름")이 있습니다.
+일반 방과후 출석부는 표 머리에 "차시" 행과 "날짜" 행이 있고, 기초학력 출석부(미래 창의 점프업 강의 출석부, 1:1 맞춤지원 지도 일지)는 맨 왼쪽 칸이나 "날짜" 칸에 날짜가 세로로 적혀 있습니다.
+수업 날짜(손글씨 포함)를 차시 순서대로 모두 읽어 주세요. 학생 이름과 출결 표시는 읽지 마세요.
+"작성예시"라고 적힌 칸의 날짜와, "결강"(수업하지 않음)이라고 적힌 날짜는 빼 주세요. "보강" 날짜는 넣어 주세요.
 한 쪽에 표가 여러 개면 표마다 따로 적어 주세요.
 날짜는 "월/일" 형식(예: "4/15")으로 적고, 읽기 애매한 날짜는 가장 그럴듯한 값을 적은 뒤 unsure 목록에도 넣어 주세요.
 다른 말 없이 JSON만 답하세요:
@@ -668,7 +870,7 @@ $("#apiKey").addEventListener("input", updateScanBox);
 function hasKey(){ return !!$("#apiKey").value.trim(); }
 function updateKeyBtn(){
   const btn = $("#keyBtn"); btn.hidden = !!window.claude;   // Claude 앱 안에서는 키가 필요 없음
-  const needs = state.courses.some(c=>c.blob && !parseDateList(c.dates).length);
+  const needs = visibleCourses().some(c=>c.blob && !parseDateList(c.dates).length);
   btn.classList.toggle("set", hasKey()); btn.classList.toggle("need", !hasKey() && needs);
   $("#keyState").textContent = hasKey() ? ($("#rememberKey").checked ? "입력됨 · 이 브라우저에 기억" : "입력됨") : needs ? "스캔본을 읽으려면 눌러서 입력" : "스캔본 PDF용 · 눌러서 입력";
 }
@@ -682,7 +884,7 @@ $("#aiRead").addEventListener("click", async ()=>{
   if (aiBusy) return;
   if (!aiReady && window.claude) return;
   if (!aiReady && !hasKey()){ $("#aiStatus").textContent = "먼저 Claude API 키를 넣어 주세요."; openKeyDlg(); return; }
-  const targets = state.courses.filter(c=>c.blob && !parseDateList(c.dates).length);
+  const targets = visibleCourses().filter(c=>c.blob && !parseDateList(c.dates).length);
   if (!targets.length){ $("#aiStatus").textContent = "날짜가 비어 있는 스캔본 쪽이 없습니다."; return; }
   aiBusy = true; $("#aiRead").disabled = true;
   let done = 0, failed = 0;
@@ -760,12 +962,13 @@ $("#courses").addEventListener("input", e=>{
 });
 $("#courses").addEventListener("toggle", e=>{ const card = e.target; if (!card.classList?.contains("course")) return; const c = state.courses.find(x=>x.id==card.dataset.id); if (c) c.open = card.open; }, true);
 $("#resultStep").addEventListener("click", e=>{ if (e.target.id!=="goEmpty") return;
-  const c = state.courses.find(x=>!parseDateList(x.dates).length); if (!c) return;
+  const c = visibleCourses().find(x=>!parseDateList(x.dates).length); if (!c) return;
   c.open = true; const card = document.querySelector(`.course[data-id="${c.id}"]`); card.open = true;
   card.scrollIntoView({behavior:"smooth",block:"start"}); setTimeout(()=>$("#d"+c.id)?.focus({preventScroll:true}),300); });
 $("#courses").addEventListener("click", e=>{ const id=e.target.dataset.del; if (!id) return; state.courses = state.courses.filter(c=>c.id!=id); renderCourses(); runCheck(); });
 $("#addCourse").addEventListener("click", ()=>{ if (state.example) clearExample(); addCourse({}); const last = state.courses[state.courses.length-1]; last.open = true; renderAll(); $("#t"+last.id)?.focus(); });
-$("#teacherSel").addEventListener("change", runCheck);
+$("#teacherSel").addEventListener("change", ()=>{ try{ localStorage.setItem("myTeacherName", $("#teacherSel").value); }catch{} renderCourses(); runCheck(); });
+$("#hiddenNote").addEventListener("click", e=>{ if (e.target.id!=="toggleAll") return; state.showAll = !state.showAll; renderCourses(); runCheck(); });
 $("#onlyBad").addEventListener("change", renderResults);
 $("#holidays").addEventListener("input", runCheck);
 $("#schoolYear").addEventListener("change", ()=>{ renderCourses(); runCheck(); });
